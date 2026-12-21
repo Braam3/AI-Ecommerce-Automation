@@ -1,0 +1,47 @@
+{
+  "name": "ai-ecommerce-automation",
+  "version": "1.0.0",
+  "description": "End-to-end e-commerce automation framework using Playwright and JavaScript with structured logging, failure classification and Allure reporting.",
+  "scripts": {
+    "test": "playwright test",
+    "test:smoke": "playwright test --grep @smoke",
+    "test:sanity": "playwright test --grep @sanity",
+    "test:regression": "playwright test --grep @regression",
+    "test:e2e": "playwright test --grep @e2e",
+    "test:unit": "node --test unit-tests/failureClassifier.test.js unit-tests/sensitiveDataMasker.test.js unit-tests/logger.test.js",
+    "test:diagnostic": "playwright test --config=playwright.diagnostic.config.js",
+    "test:list": "playwright test --list",
+    "report:html": "playwright show-report reports/html-report",
+    "report:allure:clean": "node -e \"require('node:fs').rmSync('allure-results', { recursive: true, force: true })\"",
+    "report:allure:generate": "allure generate allure-results --clean -o allure-report",
+    "report:allure:open": "allure open allure-report",
+    "history:backup": "node utils/allureHistoryManager.js backup",
+    "history:restore": "node utils/allureHistoryManager.js restore",
+    "history:status": "node utils/allureHistoryManager.js status",
+    "audit:allure": "node utils/allureAttachmentAudit.js"
+  },
+  "keywords": [
+    "playwright",
+    "javascript",
+    "automation-testing",
+    "ecommerce",
+    "page-object-model",
+    "allure",
+    "qa",
+    "sdet"
+  ],
+  "author": "Raman Burla",
+  "license": "ISC",
+  "type": "commonjs",
+  "devDependencies": {
+    "@faker-js/faker": "^10.6.0",
+    "@playwright/test": "^1.66.0",
+    "allure-commandline": "^2.46.2",
+    "allure-js-commons": "3.16.0",
+    "allure-playwright": "^3.16.0"
+  },
+  "dependencies": {
+    "dotenv": "^18.0.10"
+  },
+  "private": true
+}

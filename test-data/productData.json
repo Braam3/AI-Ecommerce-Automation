@@ -1,0 +1,9 @@
+{
+    "searchProduct": "Panda",
+    "expectedProduct": "Little Girls Mr. Panda Shirt",
+    "quantity": 2,
+    "invalidProduct": "XYZ_NON_EXISTENT_PRODUCT_12345",
+    "category": "Women",
+    "subCategory": "Dress",
+    "expectedCategoryHeading": "Women - Dress Products"
+}

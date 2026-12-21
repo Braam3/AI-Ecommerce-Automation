@@ -1,0 +1,7 @@
+{
+    "name": "Automation Test User",
+    "email": "qa.test@example.com",
+    "subject": "Contact Form Automation Testing",
+    "message": "This is a sample message submitted using Playwright automation.",
+    "expectedSuccessMessage": "Success! Your details have been submitted successfully."
+}

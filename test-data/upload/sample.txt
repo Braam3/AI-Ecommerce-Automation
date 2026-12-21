@@ -1,0 +1,9 @@
+AI-Ecommerce-Automation Framework
+
+Module: Contact Us
+Test Case ID: TC_CONTACT_004
+Test Scenario: Verify form submission with file upload
+Automation Tool: Playwright
+Language: JavaScript
+
+This is a sample attachment for automated file upload testing.
