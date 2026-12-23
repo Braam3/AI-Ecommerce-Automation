@@ -1,16 +1,44 @@
-// Import centralized navigation utility
+
 // Import centralized environment utilities
-const { navigateSafely, checkEnvironment } = require('../utils/environmentUtils');
+const {
+    navigateSafely,
+    checkEnvironment
+} = require('../utils/environmentUtils');
+
 // Import Playwright assertions
 const { expect } = require('@playwright/test');
 
 
-// Create ProductsPage class
+// ==========================================
+// Fallback logger for backward compatibility
+// ==========================================
+
+const fallbackLogger = {
+
+    info: message => console.log(message),
+
+    debug: message => console.debug(message),
+
+    warn: message => console.warn(message),
+
+    error: message => console.error(message)
+
+};
+
+
+// ==========================================
+// Products Page Object Model
+// ==========================================
+
 class ProductsPage {
 
-    constructor(page) {
+    // Constructor receives page and logger objects
+    constructor(page, logger = fallbackLogger) {
 
         this.page = page;
+
+        this.logger = logger;
+
 
         // ==========================================
         // Products page locators
@@ -95,9 +123,9 @@ class ProductsPage {
 
 
     // ==========================================
-    // Reusable page methods
+    // Navigate safely to Products page
     // ==========================================
-    // Navigate safely and verify Products page readiness
+
     async navigate() {
 
         await navigateSafely(
@@ -106,7 +134,8 @@ class ProductsPage {
             'Products page navigation',
             {
                 waitUntil: 'commit'
-            }
+            },
+            this.logger
         );
 
         // Verify correct Products page URL
@@ -131,24 +160,38 @@ class ProductsPage {
             'Products page readiness'
         );
 
-        console.log('[NAVIGATION] Products page ready');
+        this.logger.info(
+            '[NAVIGATION] Products page ready'
+        );
 
     }
 
 
+    // ==========================================
     // Search for a product
+    // ==========================================
+
     async searchProduct(productName) {
+
+        this.logger.info(
+            `[PRODUCT] Searching product: ${productName}`
+        );
 
         await this.searchInput.fill(productName);
 
-        console.log('Searching product:', productName);
-
         await this.searchButton.click();
+
+        this.logger.debug(
+            '[PRODUCT] Search button click completed'
+        );
 
     }
 
 
+    // ==========================================
     // Open first product details
+    // ==========================================
+
     async viewFirstProduct() {
 
         await this.viewProductByIndex(0);
@@ -156,8 +199,15 @@ class ProductsPage {
     }
 
 
+    // ==========================================
     // Open product details based on product index
+    // ==========================================
+
     async viewProductByIndex(index) {
+
+        this.logger.debug(
+            `[PRODUCT] Selecting product at index: ${index}`
+        );
 
         const productLink = this.viewProductLink.nth(index);
 
@@ -170,9 +220,12 @@ class ProductsPage {
         // Validate product details URL
         if (!href || !/^\/product_details\/\d+\/?$/.test(href)) {
 
-            throw new Error(
-                '[NAVIGATION_FAILURE] Invalid product details URL'
-            );
+            const message =
+                '[NAVIGATION_FAILURE] Invalid product details URL';
+
+            this.logger.error(message);
+
+            throw new Error(message);
 
         }
 
@@ -183,8 +236,10 @@ class ProductsPage {
             'Product details navigation',
             {
                 waitUntil: 'commit'
-            }
+            },
+            this.logger
         );
+
         // Verify correct product details page
         await expect(this.page).toHaveURL(
             new RegExp(`${href.replace(/\/$/, '')}/?$`)
@@ -196,17 +251,29 @@ class ProductsPage {
         await expect(this.productPrice).toBeVisible();
 
         await expect(this.addToCartButton).toBeVisible();
-        // Recheck environment after product details readiness
-        await checkEnvironment(this.page, 'Product details readiness');
 
-        console.log(
+        // Recheck environment after product details readiness
+        await checkEnvironment(
+            this.page,
+            'Product details readiness'
+        );
+
+        this.logger.info(
             '[NAVIGATION] Product details loaded successfully'
         );
 
     }
 
-    // Open product details using actual UI interaction
+
+    // ==========================================
+    // Open product details using UI interaction
+    // ==========================================
+
     async clickViewProductByIndex(index = 0) {
+
+        this.logger.debug(
+            `[PRODUCT] Selecting View Product link at index: ${index}`
+        );
 
         const productLink = this.viewProductLink.nth(index);
 
@@ -219,13 +286,18 @@ class ProductsPage {
         // Validate product details URL
         if (!href || !/^\/product_details\/\d+\/?$/.test(href)) {
 
-            throw new Error(
-                '[NAVIGATION_FAILURE] Invalid product details URL'
-            );
+            const message =
+                '[NAVIGATION_FAILURE] Invalid product details URL';
+
+            this.logger.error(message);
+
+            throw new Error(message);
 
         }
 
-        console.log('[PRODUCT] Clicking View Product link');
+        this.logger.info(
+            '[PRODUCT] Clicking View Product link'
+        );
 
         // Perform actual user interaction
         await productLink.click();
@@ -241,23 +313,37 @@ class ProductsPage {
             new RegExp(`${href.replace(/\/$/, '')}/?$`)
         );
 
-        console.log(
+        this.logger.info(
             '[PRODUCT] View Product click successful'
         );
 
     }
 
+
+    // ==========================================
     // Set required product quantity
+    // ==========================================
+
     async setQuantity(quantity) {
+
+        this.logger.debug(
+            `[PRODUCT] Setting product quantity: ${quantity}`
+        );
 
         await this.quantityInput.fill(String(quantity));
 
     }
 
+
+    // ==========================================
     // Add product to cart after document readiness
+    // ==========================================
+
     async addToCart() {
 
-        console.log('[CART] Preparing Add to Cart action');
+        this.logger.info(
+            '[CART] Preparing Add to Cart action'
+        );
 
         // Wait for document and synchronous scripts
         await this.page.waitForLoadState('domcontentloaded');
@@ -278,28 +364,55 @@ class ProductsPage {
             () => document.readyState
         );
 
-        console.log('[CART] Document ready state:', readyState);
+        this.logger.debug(
+            `[CART] Document ready state: ${readyState}`
+        );
 
         // Perform actual UI click
+        this.logger.info(
+            '[CART] Clicking Add to Cart button'
+        );
+
         await this.addToCartButton.click();
 
         // Verify confirmation modal
         await expect(this.addedToCartMessage).toBeVisible();
 
-        console.log('[CART] Product added successfully');
+        this.logger.info(
+            '[CART] Product added successfully'
+        );
+
     }
 
 
+    // ==========================================
     // Open cart from confirmation modal
+    // ==========================================
+
     async viewCart() {
+
+        this.logger.info(
+            '[CART] Clicking View Cart link'
+        );
 
         await this.viewCartLink.click();
 
     }
 
 
+    // ==========================================
     // Select category and subcategory dynamically
+    // ==========================================
+
     async selectCategory(category, subCategory) {
+
+        this.logger.info(
+            `[PRODUCT] Selecting category: ${category}`
+        );
+
+        this.logger.info(
+            `[PRODUCT] Selecting subcategory: ${subCategory}`
+        );
 
         // Identify main category using href attribute
         const categoryLink = this.categoryPanel.locator(
@@ -314,6 +427,10 @@ class ProductsPage {
         // Expand category if not already visible
         if (!(await subCategoryPanel.isVisible())) {
 
+            this.logger.debug(
+                `[PRODUCT] Expanding category: ${category}`
+            );
+
             await categoryLink.click();
 
         }
@@ -324,10 +441,17 @@ class ProductsPage {
             exact: true
         }).click();
 
+        this.logger.debug(
+            '[PRODUCT] Subcategory click completed'
+        );
+
     }
 
 }
 
 
+// ==========================================
 // Export ProductsPage class
+// ==========================================
+
 module.exports = { ProductsPage };

@@ -1,5 +1,5 @@
 
-// Import custom fixtures and assertions
+ // Import custom fixtures and assertions
 const { test, expect } = require('../fixtures/testFixtures');
 
 // Import Allure metadata API
@@ -24,17 +24,13 @@ const {
 
 test.beforeEach(async ({ homePage, logger }) => {
 
-    logger.info(
-        '[SETUP] Starting login test setup'
-    );
+    logger.info('[SETUP] Starting login test setup');
 
     await homePage.navigate();
 
     await homePage.clickSignupLogin();
 
-    logger.debug(
-        '[SETUP] Login test setup actions completed'
-    );
+    logger.debug('[SETUP] Login test setup actions completed');
 
 });
 
@@ -56,11 +52,8 @@ test('TC_LOGIN_001 | Verify login with valid credentials and logout', {
 
     // Allure metadata configuration
     await allure.epic('E-Commerce');
-
     await allure.feature('User Management');
-
     await allure.story('Login and Logout');
-
     await allure.severity('critical');
 
     await allure.description(
@@ -70,29 +63,21 @@ test('TC_LOGIN_001 | Verify login with valid credentials and logout', {
         'account after execution.'
     );
 
-
     // Test execution
-    logger.info(
-        '[LOGIN] Starting valid login and logout validation'
-    );
+    logger.info('[LOGIN] Starting valid login and logout validation');
 
     const user = generateUserData();
 
-    logger.debug(
-        '[TEST_DATA] Dynamic user data generated'
-    );
+    logger.debug('[TEST_DATA] Dynamic user data generated');
 
     let accountCreated = false;
-
     let originalError = null;
 
     try {
 
         await test.step('Create test account', async () => {
 
-            logger.info(
-                '[LOGIN] Creating prerequisite test account'
-            );
+            logger.info('[LOGIN] Creating prerequisite test account');
 
             // Register user using centralized utility
             await registerUser({
@@ -112,9 +97,7 @@ test('TC_LOGIN_001 | Verify login with valid credentials and logout', {
 
         await test.step('Logout from application', async () => {
 
-            logger.info(
-                '[LOGIN] Logging out prerequisite user'
-            );
+            logger.info('[LOGIN] Logging out prerequisite user');
 
             await loginPage.logout();
 
@@ -122,18 +105,14 @@ test('TC_LOGIN_001 | Verify login with valid credentials and logout', {
 
             await expect(loginPage.loginHeading).toBeVisible();
 
-            logger.info(
-                '[VALIDATION] Initial logout verified'
-            );
+            logger.info('[VALIDATION] Initial logout verified');
 
         });
 
 
         await test.step('Login with valid credentials', async () => {
 
-            logger.info(
-                '[LOGIN] Attempting login with valid credentials'
-            );
+            logger.info('[LOGIN] Attempting login with valid credentials');
 
             await loginPage.login(
                 user.email,
@@ -142,25 +121,19 @@ test('TC_LOGIN_001 | Verify login with valid credentials and logout', {
 
             await checkEnvironment(page, 'Valid login');
 
-            logger.debug(
-                '[VALIDATION] Verifying logged-in user identity'
-            );
+            logger.debug('[VALIDATION] Verifying logged-in user identity');
 
             await expect(loginPage.loggedInUser)
                 .toContainText(user.name);
 
-            logger.info(
-                '[VALIDATION] Valid login verified successfully'
-            );
+            logger.info('[VALIDATION] Valid login verified successfully');
 
         });
 
 
         await test.step('Verify logout functionality', async () => {
 
-            logger.info(
-                '[LOGIN] Validating logout functionality'
-            );
+            logger.info('[LOGIN] Validating logout functionality');
 
             await loginPage.logout();
 
@@ -168,13 +141,9 @@ test('TC_LOGIN_001 | Verify login with valid credentials and logout', {
 
             await expect(loginPage.loginHeading).toBeVisible();
 
-            logger.info(
-                '[VALIDATION] Logout verified successfully'
-            );
+            logger.info('[VALIDATION] Logout verified successfully');
 
-            logger.info(
-                '[LOGIN] Valid login and logout successful'
-            );
+            logger.info('[LOGIN] Valid login and logout successful');
 
         });
 
@@ -183,9 +152,7 @@ test('TC_LOGIN_001 | Verify login with valid credentials and logout', {
         // Preserve original test failure
         originalError = error;
 
-        logger.error(
-            '[LOGIN] Valid login and logout test execution failed'
-        );
+        logger.error('[LOGIN] Valid login and logout test execution failed');
 
         throw error;
 
@@ -195,9 +162,7 @@ test('TC_LOGIN_001 | Verify login with valid credentials and logout', {
 
             await test.step('Cleanup test account', async () => {
 
-                logger.info(
-                    '[CLEANUP] Starting login test account cleanup'
-                );
+                logger.info('[CLEANUP] Starting login test account cleanup');
 
                 // Use centralized safe cleanup utility
                 await safeCleanupAccount({
@@ -241,11 +206,8 @@ test('TC_LOGIN_002 | Verify login with invalid credentials', {
 
     // Allure metadata configuration
     await allure.epic('E-Commerce');
-
     await allure.feature('User Management');
-
     await allure.story('Login Validation');
-
     await allure.severity('critical');
 
     await allure.description(
@@ -254,23 +216,16 @@ test('TC_LOGIN_002 | Verify login with invalid credentials', {
         'using invalid credentials.'
     );
 
-
     // Test execution
-    logger.info(
-        '[LOGIN] Starting invalid credentials validation'
-    );
+    logger.info('[LOGIN] Starting invalid credentials validation');
 
     const user = generateUserData();
 
-    logger.debug(
-        '[TEST_DATA] Dynamic invalid login data generated'
-    );
+    logger.debug('[TEST_DATA] Dynamic invalid login data generated');
 
     await test.step('Enter invalid credentials', async () => {
 
-        logger.info(
-            '[LOGIN] Attempting login with invalid credentials'
-        );
+        logger.info('[LOGIN] Attempting login with invalid credentials');
 
         await loginPage.login(
             user.email,
@@ -287,19 +242,13 @@ test('TC_LOGIN_002 | Verify login with invalid credentials', {
 
     await test.step('Verify error message', async () => {
 
-        logger.debug(
-            '[VALIDATION] Verifying invalid credentials error message'
-        );
+        logger.debug('[VALIDATION] Verifying invalid credentials error message');
 
         await expect(loginPage.errorMessage).toBeVisible();
 
-        logger.info(
-            '[VALIDATION] Expected invalid credentials error displayed'
-        );
+        logger.info('[VALIDATION] Expected invalid credentials error displayed');
 
-        logger.info(
-            '[LOGIN] Invalid credentials validation successful'
-        );
+        logger.info('[LOGIN] Invalid credentials validation successful');
 
     });
 
@@ -321,11 +270,8 @@ test('TC_LOGIN_003 | Verify login with empty credentials', {
 
     // Allure metadata configuration
     await allure.epic('E-Commerce');
-
     await allure.feature('User Management');
-
     await allure.story('Login Validation');
-
     await allure.severity('normal');
 
     await allure.description(
@@ -334,17 +280,12 @@ test('TC_LOGIN_003 | Verify login with empty credentials', {
         'that the login page remains visible.'
     );
 
-
     // Test execution
-    logger.info(
-        '[LOGIN] Starting empty credentials validation'
-    );
+    logger.info('[LOGIN] Starting empty credentials validation');
 
     await test.step('Submit empty login credentials', async () => {
 
-        logger.info(
-            '[LOGIN] Attempting login with empty credentials'
-        );
+        logger.info('[LOGIN] Attempting login with empty credentials');
 
         await loginPage.login('', '');
 
@@ -353,9 +294,7 @@ test('TC_LOGIN_003 | Verify login with empty credentials', {
 
     await test.step('Verify mandatory field validation', async () => {
 
-        logger.debug(
-            '[VALIDATION] Checking mandatory email field validation'
-        );
+        logger.debug('[VALIDATION] Checking mandatory email field validation');
 
         const isInvalid = await loginPage.emailInput.evaluate(
             element => element.validity.valueMissing
@@ -367,19 +306,13 @@ test('TC_LOGIN_003 | Verify login with empty credentials', {
 
         expect(isInvalid).toBe(true);
 
-        logger.info(
-            '[VALIDATION] Mandatory email field validation verified'
-        );
+        logger.info('[VALIDATION] Mandatory email field validation verified');
 
         await expect(loginPage.loginHeading).toBeVisible();
 
-        logger.info(
-            '[VALIDATION] Login page remains visible'
-        );
+        logger.info('[VALIDATION] Login page remains visible');
 
-        logger.info(
-            '[LOGIN] Empty credentials validation successful'
-        );
+        logger.info('[LOGIN] Empty credentials validation successful');
 
     });
 
@@ -403,11 +336,8 @@ test('TC_LOGIN_004 | Verify login with valid email and incorrect password', {
 
     // Allure metadata configuration
     await allure.epic('E-Commerce');
-
     await allure.feature('User Management');
-
     await allure.story('Login Validation');
-
     await allure.severity('critical');
 
     await allure.description(
@@ -418,11 +348,8 @@ test('TC_LOGIN_004 | Verify login with valid email and incorrect password', {
         'test account after execution.'
     );
 
-
     // Test execution
-    logger.info(
-        '[LOGIN] Starting incorrect password validation'
-    );
+    logger.info('[LOGIN] Starting incorrect password validation');
 
     const user = generateUserData();
 
@@ -433,16 +360,13 @@ test('TC_LOGIN_004 | Verify login with valid email and incorrect password', {
     );
 
     let accountCreated = false;
-
     let originalError = null;
 
     try {
 
         await test.step('Create a new user account', async () => {
 
-            logger.info(
-                '[LOGIN] Creating prerequisite user account'
-            );
+            logger.info('[LOGIN] Creating prerequisite user account');
 
             // Register user using centralized utility
             await registerUser({
@@ -460,18 +384,14 @@ test('TC_LOGIN_004 | Verify login with valid email and incorrect password', {
             await expect(loginPage.loggedInUser)
                 .toContainText(user.name);
 
-            logger.info(
-                '[VALIDATION] Prerequisite user account verified'
-            );
+            logger.info('[VALIDATION] Prerequisite user account verified');
 
         });
 
 
         await test.step('Logout from application', async () => {
 
-            logger.info(
-                '[LOGIN] Logging out prerequisite user'
-            );
+            logger.info('[LOGIN] Logging out prerequisite user');
 
             await loginPage.logout();
 
@@ -479,18 +399,14 @@ test('TC_LOGIN_004 | Verify login with valid email and incorrect password', {
 
             await expect(loginPage.loginHeading).toBeVisible();
 
-            logger.info(
-                '[VALIDATION] Logout verified successfully'
-            );
+            logger.info('[VALIDATION] Logout verified successfully');
 
         });
 
 
         await test.step('Login with valid email and incorrect password', async () => {
 
-            logger.info(
-                '[LOGIN] Attempting login with valid email and incorrect password'
-            );
+            logger.info('[LOGIN] Attempting login with valid email and incorrect password');
 
             await loginPage.login(
                 user.email,
@@ -507,31 +423,21 @@ test('TC_LOGIN_004 | Verify login with valid email and incorrect password', {
 
         await test.step('Verify incorrect password error message', async () => {
 
-            logger.debug(
-                '[VALIDATION] Verifying incorrect password error message'
-            );
+            logger.debug('[VALIDATION] Verifying incorrect password error message');
 
             await expect(loginPage.errorMessage).toBeVisible();
 
-            logger.info(
-                '[VALIDATION] Expected login error displayed'
-            );
+            logger.info('[VALIDATION] Expected login error displayed');
 
             await expect(loginPage.loggedInUser).not.toBeVisible();
 
-            logger.info(
-                '[VALIDATION] User is not authenticated according to the UI'
-            );
+            logger.info('[VALIDATION] User is not authenticated according to the UI');
 
             await expect(loginPage.loginHeading).toBeVisible();
 
-            logger.info(
-                '[VALIDATION] Login page remains visible'
-            );
+            logger.info('[VALIDATION] Login page remains visible');
 
-            logger.info(
-                '[LOGIN] Incorrect password validation successful'
-            );
+            logger.info('[LOGIN] Incorrect password validation successful');
 
         });
 
@@ -540,9 +446,7 @@ test('TC_LOGIN_004 | Verify login with valid email and incorrect password', {
         // Preserve original test failure
         originalError = error;
 
-        logger.error(
-            '[LOGIN] Incorrect password test execution failed'
-        );
+        logger.error('[LOGIN] Incorrect password test execution failed');
 
         throw error;
 
@@ -552,9 +456,7 @@ test('TC_LOGIN_004 | Verify login with valid email and incorrect password', {
 
             await test.step('Cleanup test account', async () => {
 
-                logger.info(
-                    '[CLEANUP] Starting incorrect password test account cleanup'
-                );
+                logger.info('[CLEANUP] Starting incorrect password test account cleanup');
 
                 // Use centralized safe cleanup utility
                 await safeCleanupAccount({
@@ -578,5 +480,116 @@ test('TC_LOGIN_004 | Verify login with valid email and incorrect password', {
         }
 
     }
+
+});
+
+
+// ==========================================
+// TC_LOGIN_005 - Invalid email format
+// AI-assisted test generation
+// Reviewed before framework integration
+// ==========================================
+
+test('TC_LOGIN_005 | Verify login with invalid email format', {
+
+    tag: ['@sanity', '@regression', '@negative']
+
+}, async ({
+    page,
+    loginPage,
+    logger
+}) => {
+
+    // Allure metadata configuration
+    await allure.epic('E-Commerce');
+    await allure.feature('User Management');
+    await allure.story('Login Validation');
+    await allure.severity('normal');
+
+    await allure.description(
+        'Verify that the login form rejects an invalid email format ' +
+        'through native browser validation and keeps the user ' +
+        'unauthenticated according to the UI.'
+    );
+
+    // Test execution
+    logger.info('[LOGIN] Starting invalid email format validation');
+
+    // Non-sensitive dummy test data
+    const invalidEmail = 'invalid-email';
+
+    const dummyPassword = 'DummyPassword123';
+
+    await test.step('Attempt login with invalid email format', async () => {
+
+        logger.info('[LOGIN] Entering invalid email and dummy password');
+
+        // Reuse existing Page Object method
+        await loginPage.login(
+            invalidEmail,
+            dummyPassword
+        );
+
+        await checkEnvironment(
+            page,
+            'Invalid email format login'
+        );
+
+        logger.debug('[LOGIN] Login button click completed');
+
+    });
+
+
+    await test.step('Verify native email validation', async () => {
+
+        logger.debug('[VALIDATION] Checking email validity.typeMismatch');
+
+        // Verify the email field retains the invalid value
+        await expect(loginPage.emailInput)
+            .toHaveValue(invalidEmail);
+
+        // Verify native HTML email validation
+        const isTypeMismatch = await loginPage.emailInput.evaluate(
+            element => element.validity.typeMismatch
+        );
+
+        logger.debug(
+            `[VALIDATION] Email typeMismatch state: ${isTypeMismatch}`
+        );
+
+        expect(isTypeMismatch).toBe(true);
+
+        logger.info('[VALIDATION] Native invalid-email validation verified');
+
+    });
+
+
+    await test.step('Verify unauthenticated login state', async () => {
+
+        // Verify logged-in user is not displayed
+        await expect(loginPage.loggedInUser)
+            .not.toBeVisible();
+
+        logger.info('[VALIDATION] User remains unauthenticated according to the UI');
+
+        // Verify server-side invalid credentials message is not displayed
+        await expect(loginPage.errorMessage)
+            .not.toBeVisible();
+
+        logger.info('[VALIDATION] Invalid credentials error is not displayed');
+
+        // Verify user remains on the login page
+        await expect(page).toHaveURL(
+            /\/login\/?$/
+        );
+
+        await expect(loginPage.loginHeading)
+            .toBeVisible();
+
+        logger.info('[VALIDATION] Login page remains visible');
+
+        logger.info('[LOGIN] Invalid email format validation successful');
+
+    });
 
 });

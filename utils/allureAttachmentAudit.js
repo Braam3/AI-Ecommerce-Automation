@@ -1,4 +1,4 @@
-
+﻿
 // ==========================================
 // Centralized Allure Attachment Audit Utility
 // ==========================================
@@ -51,7 +51,7 @@ const regressionIds = [
 
     ...generateIds('TC_HOME', 1),
     ...generateIds('TC_REG', 2),
-    ...generateIds('TC_LOGIN', 4),
+    ...generateIds('TC_LOGIN', 5),
     ...generateIds('TC_PROD', 5),
     ...generateIds('TC_CART', 5),
     ...generateIds('TC_CHK', 6),

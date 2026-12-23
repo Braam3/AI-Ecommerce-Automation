@@ -1,9 +1,7 @@
-
 // ==========================================
 // Centralized Allure History Manager
 // ==========================================
 
-// Import Node.js built-in modules
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -22,6 +20,50 @@ const historyRoot = path.join(
 
 
 // ==========================================
+// Expected Test Case Configuration
+// ==========================================
+
+// Generate sequential test case IDs
+function generateIds(prefix, count) {
+
+    return Array.from(
+        { length: count },
+        (_, index) =>
+            `${prefix}_${String(index + 1).padStart(3, '0')}`
+    );
+
+}
+
+
+// Expected full-suite test case IDs
+const fullSuiteIds = [
+
+    ...generateIds('TC_HOME', 1),
+    ...generateIds('TC_REG', 2),
+    ...generateIds('TC_LOGIN', 5),
+    ...generateIds('TC_PROD', 5),
+    ...generateIds('TC_CART', 5),
+    ...generateIds('TC_CHK', 6),
+    ...generateIds('TC_CONTACT', 4),
+    ...generateIds('TC_SUB', 3),
+    ...generateIds('TC_UTIL_AD', 2),
+    ...generateIds('TC_UTIL_ENV', 1),
+    ...generateIds('TC_UTIL_ACC', 1)
+
+];
+
+
+// Expected diagnostic test case IDs
+const diagnosticIds = [
+
+    'TC_DIAG_FC_001',
+    'TC_DIAG_FC_002',
+    'TC_DIAG_FC_003'
+
+];
+
+
+// ==========================================
 // Execution Scope Configuration
 // ==========================================
 
@@ -31,7 +73,7 @@ const scopeConfiguration = {
 
         resultsDir: 'allure-results',
         reportDir: 'allure-report',
-        expectedTests: 1
+        expectedIds: ['TC_HOME_001']
 
     },
 
@@ -39,7 +81,7 @@ const scopeConfiguration = {
 
         resultsDir: 'allure-results',
         reportDir: 'allure-report',
-        expectedTests: 34
+        expectedIds: fullSuiteIds
 
     },
 
@@ -47,7 +89,7 @@ const scopeConfiguration = {
 
         resultsDir: 'diagnostic-results/allure-results',
         reportDir: 'diagnostic-results/allure-report',
-        expectedTests: 3
+        expectedIds: diagnosticIds
 
     }
 
@@ -107,6 +149,11 @@ if (!Object.hasOwn(scopeConfiguration, scope)) {
 
 const configuration = scopeConfiguration[scope];
 
+const expectedIds = configuration.expectedIds;
+
+const expectedTests = expectedIds.length;
+
+
 const reportHistoryPath = path.join(
 
     projectRoot,
@@ -114,6 +161,7 @@ const reportHistoryPath = path.join(
     'history'
 
 );
+
 
 const resultsHistoryPath = path.join(
 
@@ -123,12 +171,14 @@ const resultsHistoryPath = path.join(
 
 );
 
+
 const backupHistoryPath = path.join(
 
     historyRoot,
     scope
 
 );
+
 
 const resultsDirectory = path.join(
 
@@ -169,7 +219,10 @@ function validateHistory(directory) {
 
         const filePath = path.join(directory, file);
 
-        if (!fs.existsSync(filePath)) {
+        if (
+            !fs.existsSync(filePath) ||
+            !fs.statSync(filePath).isFile()
+        ) {
 
             throw new Error(
                 `Required history file missing: ${file}`
@@ -177,7 +230,7 @@ function validateHistory(directory) {
 
         }
 
-        // Verify that history file contains valid JSON
+        // Verify that history contains valid JSON
         JSON.parse(
             fs.readFileSync(filePath, 'utf8')
         );
@@ -225,7 +278,7 @@ function validateHistoryScope(directory) {
 
     const validScope = trend.every(entry =>
 
-        entry.data?.total === configuration.expectedTests
+        entry?.data?.total === expectedTests
 
     );
 
@@ -234,7 +287,7 @@ function validateHistoryScope(directory) {
         throw new Error(
 
             `History scope mismatch. Expected ` +
-            `${configuration.expectedTests} tests per execution.`
+            `${expectedTests} tests per execution.`
 
         );
 
@@ -276,72 +329,113 @@ function validateCurrentResults() {
 
     );
 
-    const testIds = results.map(result =>
-        result.name.split(' | ')[0]
-    );
+
+    // Extract test case IDs from Allure results
+    const testIds = results.map(result => {
+
+        if (typeof result.name !== 'string') {
+
+            throw new Error('Invalid Allure result name');
+
+        }
+
+        return result.name.split(' | ')[0];
+
+    });
+
 
     const uniqueIds = new Set(testIds);
 
+
+    // Detect duplicate results
+    const duplicateIds = [
+
+        ...new Set(
+
+            testIds.filter(
+                (id, index) => testIds.indexOf(id) !== index
+            )
+
+        )
+
+    ];
+
+
+    // Detect missing expected test cases
+    const missingIds = expectedIds.filter(
+
+        id => !uniqueIds.has(id)
+
+    );
+
+
+    // Detect unexpected test cases
+    const unexpectedIds = [...uniqueIds].filter(
+
+        id => !expectedIds.includes(id)
+
+    );
+
+
+    console.log('Expected results:', expectedTests);
+    console.log('Actual results:', results.length);
+    console.log('Unique test IDs:', uniqueIds.size);
+
+
+    if (duplicateIds.length > 0) {
+
+        console.error(
+            '[ERROR] Duplicate test IDs:',
+            duplicateIds.join(', ')
+        );
+
+    }
+
+
+    if (missingIds.length > 0) {
+
+        console.error(
+            '[ERROR] Missing test IDs:',
+            missingIds.join(', ')
+        );
+
+    }
+
+
+    if (unexpectedIds.length > 0) {
+
+        console.error(
+            '[ERROR] Unexpected test IDs:',
+            unexpectedIds.join(', ')
+        );
+
+    }
+
+
+    // Require exact execution scope
     if (
 
-        results.length !== configuration.expectedTests ||
+        results.length !== expectedTests ||
 
-        uniqueIds.size !== configuration.expectedTests
+        uniqueIds.size !== expectedTests ||
+
+        duplicateIds.length > 0 ||
+
+        missingIds.length > 0 ||
+
+        unexpectedIds.length > 0
 
     ) {
 
         throw new Error(
 
             `Current execution scope mismatch. ` +
-            `Expected ${configuration.expectedTests} unique tests.`
+            `Expected exactly ${expectedTests} test cases.`
 
         );
 
     }
 
-    if (
-
-        scope === 'homepage' &&
-
-        !uniqueIds.has('TC_HOME_001')
-
-    ) {
-
-        throw new Error('Homepage test case ID mismatch');
-
-    }
-
-    if (
-
-        scope === 'diagnostic' &&
-
-        ![
-
-            'TC_DIAG_FC_001',
-            'TC_DIAG_FC_002',
-            'TC_DIAG_FC_003'
-
-        ].every(id => uniqueIds.has(id))
-
-    ) {
-
-        throw new Error('Diagnostic test case ID mismatch');
-
-    }
-
-    if (
-
-        scope === 'full-suite' &&
-
-        testIds.some(id => id.startsWith('TC_DIAG_'))
-
-    ) {
-
-        throw new Error(
-            'Diagnostic results found in normal execution'
-        );
-
-    }
 
     console.log(
 
@@ -349,7 +443,7 @@ function validateCurrentResults() {
 
         uniqueIds.size,
 
-        'unique tests'
+        'exact test case IDs'
 
     );
 
@@ -392,53 +486,147 @@ function displayHistory(directory) {
 
 
 // ==========================================
-// Backup Previous Allure History
+// Backup Generated Allure History
 // ==========================================
 
 function backupHistory() {
 
     console.log('\n[HISTORY BACKUP]');
 
+
+    // Ensure current results match the selected scope
+    validateCurrentResults();
+
+
     if (!fs.existsSync(reportHistoryPath)) {
 
-        console.log('[INFO] Previous report history unavailable');
-
-        console.log('[INFO] First execution may not have history');
-
-        return;
+        throw new Error(
+            'Generated report history unavailable'
+        );
 
     }
+
 
     // Validate source before replacing existing backup
     validateHistory(reportHistoryPath);
 
     validateHistoryScope(reportHistoryPath);
 
+
     fs.mkdirSync(historyRoot, {
+
         recursive: true
+
     });
 
-    // Remove previous backup for this scope only
-    fs.rmSync(backupHistoryPath, {
+
+    // Prepare a temporary backup directory
+    const temporaryBackup = fs.mkdtempSync(
+
+        path.join(historyRoot, `${scope}-temp-`)
+
+    );
+
+    const previousBackup = path.join(
+        temporaryBackup,
+        'previous'
+    );
+
+    const newBackup = path.join(
+        temporaryBackup,
+        'new'
+    );
+
+    let previousMoved = false;
+    let newInstalled = false;
+
+
+    try {
+
+        // Copy and validate new history first
+        fs.cpSync(
+
+            reportHistoryPath,
+
+            newBackup,
+
+            { recursive: true }
+
+        );
+
+        validateHistory(newBackup);
+
+        validateHistoryScope(newBackup);
+
+
+        // Preserve existing backup until replacement succeeds
+        if (fs.existsSync(backupHistoryPath)) {
+
+            fs.renameSync(
+                backupHistoryPath,
+                previousBackup
+            );
+
+            previousMoved = true;
+
+        }
+
+
+        // Install validated history
+        fs.renameSync(
+
+            newBackup,
+
+            backupHistoryPath
+
+        );
+
+        newInstalled = true;
+
+        validateHistory(backupHistoryPath);
+
+        validateHistoryScope(backupHistoryPath);
+
+    } catch (error) {
+
+        // Remove unsuccessful replacement
+        if (newInstalled) {
+
+            fs.rmSync(backupHistoryPath, {
+
+                recursive: true,
+                force: true
+
+            });
+
+        }
+
+        // Restore previous backup if replacement fails
+        if (previousMoved) {
+
+            fs.renameSync(
+
+                previousBackup,
+
+                backupHistoryPath
+
+            );
+
+        }
+
+        throw error;
+
+    }
+
+
+    // Remove temporary files after successful replacement
+    fs.rmSync(temporaryBackup, {
 
         recursive: true,
-
         force: true
 
     });
 
-    // Preserve generated report history
-    fs.cpSync(
-
-        reportHistoryPath,
-
-        backupHistoryPath,
-
-        { recursive: true }
-
-    );
-
-    validateHistory(backupHistoryPath);
 
     console.log('[PASS] History backup completed');
 
@@ -457,10 +645,20 @@ function restoreHistory() {
 
     console.log('\n[HISTORY RESTORE]');
 
-    // Ensure current results match the selected scope
+
+    // Ensure current results match selected scope
     validateCurrentResults();
 
+
     if (!fs.existsSync(backupHistoryPath)) {
+
+        // Remove stale history before creating a new baseline
+        fs.rmSync(resultsHistoryPath, {
+
+            recursive: true,
+            force: true
+
+        });
 
         console.log('[INFO] No previous history for this scope');
 
@@ -470,20 +668,23 @@ function restoreHistory() {
 
     }
 
+
+    // Validate backup before restoring
     validateHistory(backupHistoryPath);
 
     validateHistoryScope(backupHistoryPath);
+
 
     // Remove old history from current results
     fs.rmSync(resultsHistoryPath, {
 
         recursive: true,
-
         force: true
 
     });
 
-    // Restore previous history into current results
+
+    // Restore previous history
     fs.cpSync(
 
         backupHistoryPath,
@@ -494,7 +695,11 @@ function restoreHistory() {
 
     );
 
+
     validateHistory(resultsHistoryPath);
+
+    validateHistoryScope(resultsHistoryPath);
+
 
     console.log('[PASS] Previous history restored');
 
@@ -512,6 +717,8 @@ function restoreHistory() {
 function showStatus() {
 
     console.log('\n[HISTORY STATUS]');
+
+    console.log('Expected test cases:', expectedTests);
 
     console.log(
 
@@ -537,6 +744,7 @@ function showStatus() {
 
     );
 
+
     if (fs.existsSync(backupHistoryPath)) {
 
         validateHistory(backupHistoryPath);
@@ -544,6 +752,14 @@ function showStatus() {
         validateHistoryScope(backupHistoryPath);
 
         displayHistory(backupHistoryPath);
+
+    } else {
+
+        console.log(
+
+            '[INFO] No previous history for this scope'
+
+        );
 
     }
 
@@ -558,7 +774,9 @@ console.log('==========================================');
 console.log('ALLURE HISTORY MANAGER');
 console.log('Action:', action.toUpperCase());
 console.log('Scope:', scope.toUpperCase());
+console.log('Expected tests:', expectedTests);
 console.log('==========================================');
+
 
 try {
 
@@ -583,6 +801,7 @@ try {
             break;
 
     }
+
 
     console.log('\n==========================================');
     console.log('History operation: SUCCESS');

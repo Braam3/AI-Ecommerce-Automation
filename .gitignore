@@ -1,88 +1,55 @@
-
-# ==========================================
-# Installed dependencies
-# ==========================================
-
+# Node.js dependencies
 node_modules/
 
-
-# ==========================================
 # Environment variables and secrets
-# ==========================================
-
 .env
 .env.*
 !.env.example
-
 *.pem
 *.key
 
-
-# ==========================================
-# Playwright execution results
-# ==========================================
-
+# Playwright execution artifacts
 test-results/
 diagnostic-results/
 playwright-report/
 playwright/.cache/
 
-
-# ==========================================
-# Generated reports
-# ==========================================
-
+# Reports and Allure artifacts
 reports/
 allure-results/
 allure-report/
 
-
-# ==========================================
-# Execution artifacts
-# ==========================================
-
+# Execution evidence
 screenshots/
 traces/
 videos/
 downloads/
 
-
-# ==========================================
-# Log files
-# ==========================================
-
+# Logs
 *.log
 *.jsonl
 
-
-# ==========================================
-# Code coverage
-# ==========================================
-
+# Coverage reports
 coverage/
 .nyc_output/
 
-
-# ==========================================
 # Temporary files
-# ==========================================
-
 temp/
 tmp/
 *.tmp
 
+# MCP temporary browser snapshots
+/tc-ai-*.yml
+/tc-mcp-*.yml
 
-# ==========================================
 # Operating system files
-# ==========================================
-
-.DS_Store
 Thumbs.db
+.DS_Store
 
+# VS Code settings
+# Ignore personal settings but retain shared MCP configuration
+.vscode/*
+!.vscode/mcp.json
 
-# ==========================================
-# IDE-specific files
-# ==========================================
-
-.vscode/
+# Other IDE settings
 .idea/
