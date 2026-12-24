@@ -1,7 +1,8 @@
+
 {
   "name": "ai-ecommerce-automation",
   "version": "1.0.0",
-  "description": "End-to-end e-commerce automation framework using Playwright and JavaScript with structured logging, failure classification and Allure reporting.",
+  "description": "AI-integrated end-to-end e-commerce automation framework using Playwright and JavaScript with structured logging, failure classification, Allure reporting and Gemini-powered failure analysis.",
   "scripts": {
     "test": "playwright test",
     "test:smoke": "playwright test --grep @smoke",
@@ -9,6 +10,7 @@
     "test:regression": "playwright test --grep @regression",
     "test:e2e": "playwright test --grep @e2e",
     "test:unit": "node --test unit-tests/failureClassifier.test.js unit-tests/sensitiveDataMasker.test.js unit-tests/logger.test.js",
+    "test:ai": "node --test \"ai-tests/*.test.js\"",
     "test:diagnostic": "playwright test --config=playwright.diagnostic.config.js",
     "test:list": "playwright test --list",
     "report:html": "playwright show-report reports/html-report",
@@ -18,7 +20,11 @@
     "history:backup": "node utils/allureHistoryManager.js backup",
     "history:restore": "node utils/allureHistoryManager.js restore",
     "history:status": "node utils/allureHistoryManager.js status",
-    "audit:allure": "node utils/allureAttachmentAudit.js"
+    "audit:allure": "node utils/allureAttachmentAudit.js",
+    "ai:analyze": "node scripts/runAiAnalysis.js",
+    "ai:help": "node scripts/runAiAnalysis.js --help",
+    "ai:version": "node scripts/runAiAnalysis.js --version",
+    "ai:connectivity": "node scripts/aiConnectivityCheck.js"
   },
   "keywords": [
     "playwright",
@@ -28,7 +34,12 @@
     "page-object-model",
     "allure",
     "qa",
-    "sdet"
+    "sdet",
+    "artificial-intelligence",
+    "gemini",
+    "failure-analysis",
+    "mcp",
+    "ai-testing"
   ],
   "author": "Raman Burla",
   "license": "ISC",
