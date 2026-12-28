@@ -1,4 +1,3 @@
-
 // Import Playwright assertions
 const { expect } = require('@playwright/test');
 
@@ -14,15 +13,10 @@ const {
 // ==========================================
 
 const fallbackLogger = {
-
     info: message => console.log(message),
-
     debug: message => console.debug(message),
-
     warn: message => console.warn(message),
-
     error: message => console.error(message)
-
 };
 
 
@@ -36,7 +30,6 @@ class CartPage {
     constructor(page, logger = fallbackLogger) {
 
         this.page = page;
-
         this.logger = logger;
 
         // Cart page locators
@@ -90,18 +83,134 @@ class CartPage {
 
     // ==========================================
     // Remove first product from cart
+    // Supports single and multiple products
     // ==========================================
 
     async removeProduct() {
 
         this.logger.info(
-            '[CART] Clicking Remove Product button'
+            '[CART] Preparing product removal'
         );
 
-        await this.removeProductButton.first().click();
+        // Verify current page
+        await expect(this.page).toHaveURL(/\/view_cart\/?$/);
+
+        // Verify cart readiness
+        await this.page.waitForLoadState('domcontentloaded');
+
+        await expect(this.cartTable).toBeVisible();
+
+        await expect(this.cartRows.first()).toBeVisible();
+
+        // Capture product names before removal
+        const productNamesBefore =
+            await this.productName.allTextContents();
+
+        // Capture current cart row count
+        const initialCount =
+            await this.cartRows.count();
+
+        // Verify consistent product metadata
+        expect(productNamesBefore).toHaveLength(initialCount);
+
+        // Calculate expected remaining products
+        const expectedCount = initialCount - 1;
+
+        const removedProductName =
+            productNamesBefore[0].trim();
+
+        const expectedRemainingProducts =
+            productNamesBefore.slice(1).map(
+                name => name.trim()
+            );
+
+        this.logger.debug(
+            `[CART] Initial product count: ${initialCount}`
+        );
+
+        this.logger.debug(
+            `[CART] Expected remaining count: ${expectedCount}`
+        );
+
+        this.logger.info(
+            `[CART] Removing product: ${removedProductName}`
+        );
+
+        // Identify the exact product row
+        const targetRow = this.cartRows.filter({
+            has: this.page.getByRole('link', {
+                name: removedProductName,
+                exact: true
+            })
+        });
+
+        // Verify unique target row
+        await expect(targetRow).toHaveCount(1);
+
+        // Scope remove button to the target product
+        const removeButton = targetRow.locator(
+            '.cart_quantity_delete'
+        );
+
+        await expect(removeButton).toHaveCount(1);
+
+        await expect(removeButton).toBeVisible();
+
+        await expect(removeButton).toBeEnabled();
+
+        // Perform actual product removal
+        await removeButton.click();
 
         this.logger.debug(
             '[CART] Remove Product click completed'
+        );
+
+        // Verify that the selected product is removed
+        await expect(targetRow).toHaveCount(0, {
+            timeout: 10000
+        });
+
+        // Verify dynamic remaining cart count
+        await expect(this.cartRows).toHaveCount(
+            expectedCount,
+            {
+                timeout: 10000
+            }
+        );
+
+        // Verify remaining products
+        if (expectedCount > 0) {
+
+            await expect(this.productName).toHaveText(
+                expectedRemainingProducts,
+                {
+                    timeout: 10000
+                }
+            );
+
+            this.logger.info(
+                '[CART] Remaining products verified successfully'
+            );
+
+        } else {
+
+            // Verify empty cart only when no products remain
+            await expect(this.emptyCartMessage).toBeVisible({
+                timeout: 10000
+            });
+
+            this.logger.info(
+                '[CART] Empty cart message verified'
+            );
+
+        }
+
+        this.logger.info(
+            `[CART] Product removal confirmed: ${removedProductName}`
+        );
+
+        this.logger.info(
+            `[CART] Remaining product count: ${expectedCount}`
         );
 
     }
@@ -156,7 +265,6 @@ class CartPage {
         this.logger.debug(
             `[CHECKOUT] Button details: ${JSON.stringify(buttonDetails)}`
         );
-
 
         // Monitor checkout network requests
         const requestHandler = request => {
