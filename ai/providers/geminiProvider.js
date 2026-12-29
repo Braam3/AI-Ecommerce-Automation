@@ -1,18 +1,23 @@
+'use strict';
 
-/**
- * Gemini AI Provider
- *
- * Responsibilities:
- * - Validate AI configuration
- * - Validate outbound evidence
- * - Build dedicated failure analysis instructions
- * - Send authenticated API requests
- * - Handle timeout and HTTP failures
- * - Extract generated AI response
- *
- * No automatic retries.
- * No API key or raw response logging.
- */
+// ==========================================
+// Gemini AI Provider
+// ==========================================
+// Responsibilities:
+// - Validate AI configuration.
+// - Validate outbound evidence.
+// - Build dedicated AI requests.
+// - Analyze automated test failures.
+// - Generate restricted locator suggestions.
+// - Handle HTTP failures and timeouts.
+// - Validate locator suggestion responses.
+//
+// Security:
+// - No automatic retries.
+// - No raw response or API key logging.
+// - Explicit consent for locator suggestions.
+// - No automatic locator replacement.
+// ==========================================
 
 const {
     serializeAnalysisEvidence
@@ -22,16 +27,42 @@ const {
     buildFailureAnalysisPrompt
 } = require('../prompts/failureAnalysisPrompt');
 
+const {
+    buildLocatorSuggestionPrompt,
+    MAX_PROMPT_BYTES
+} = require('../prompts/locatorSuggestionPrompt');
 
-// Provider configuration limits
+const {
+    validateLocatorEvidence
+} = require('../schemas/locatorEvidenceSchema');
+
+const {
+    scoreLocatorCandidates,
+    SCORING_STATUSES
+} = require('../services/locatorCandidateScorer');
+
+const {
+    parseLocatorSuggestionResponse
+} = require('../schemas/locatorSuggestionResponseSchema');
+
+// ==========================================
+// Provider Configuration
+// ==========================================
+
 const MIN_TIMEOUT_MS = 1000;
+
 const MAX_TIMEOUT_MS = 120000;
+
 const MAX_RESPONSE_BYTES = 1024 * 1024;
 
 const APPROVED_MODEL = 'gemini-3.5-flash-lite';
 
+const LOCATOR_MAX_OUTPUT_TOKENS = 1024;
 
-// Custom provider error
+// ==========================================
+// Controlled Provider Error
+// ==========================================
+
 class GeminiProviderError extends Error {
 
     constructor(code, message, status = null) {
@@ -39,18 +70,19 @@ class GeminiProviderError extends Error {
         super(message);
 
         this.name = 'GeminiProviderError';
+
         this.code = code;
+
         this.status = status;
+
     }
+
 }
 
+// ==========================================
+// Validate Gemini Configuration
+// ==========================================
 
-/**
- * Read and validate provider configuration.
- *
- * Environment object can be injected
- * for independent unit testing.
- */
 function getGeminiConfig(env = process.env) {
 
     if (env.AI_ENABLED !== 'true') {
@@ -59,6 +91,7 @@ function getGeminiConfig(env = process.env) {
             'AI_DISABLED',
             'AI integration is disabled.'
         );
+
     }
 
     if (env.AI_PROVIDER !== 'gemini') {
@@ -67,6 +100,7 @@ function getGeminiConfig(env = process.env) {
             'INVALID_PROVIDER',
             'Invalid AI provider configuration.'
         );
+
     }
 
     const apiKey = env.GEMINI_API_KEY;
@@ -84,6 +118,7 @@ function getGeminiConfig(env = process.env) {
             'INVALID_API_KEY',
             'Gemini API key is not configured correctly.'
         );
+
     }
 
     const model = env.GEMINI_MODEL;
@@ -94,6 +129,7 @@ function getGeminiConfig(env = process.env) {
             'INVALID_MODEL',
             'Unapproved Gemini model configuration.'
         );
+
     }
 
     const timeoutMs = Number(
@@ -110,6 +146,7 @@ function getGeminiConfig(env = process.env) {
             'INVALID_TIMEOUT',
             'Invalid AI request timeout.'
         );
+
     }
 
     return {
@@ -117,12 +154,13 @@ function getGeminiConfig(env = process.env) {
         model,
         timeoutMs
     };
+
 }
 
+// ==========================================
+// HTTP Error Normalization
+// ==========================================
 
-/**
- * Convert HTTP failures into controlled errors.
- */
 function createHttpError(status) {
 
     switch (status) {
@@ -169,6 +207,7 @@ function createHttpError(status) {
                     'Gemini service temporarily unavailable.',
                     status
                 );
+
             }
 
             return new GeminiProviderError(
@@ -176,16 +215,19 @@ function createHttpError(status) {
                 'Gemini API request failed.',
                 status
             );
+
     }
+
 }
 
+// ==========================================
+// Extract Generated AI Text
+// ==========================================
 
-/**
- * Extract generated text from Gemini response.
- *
- * Internal thinking parts are excluded.
- */
-function extractGeneratedText(result) {
+function extractGeneratedText(
+    result,
+    preserveWhitespace = false
+) {
 
     const candidate = result?.candidates?.[0];
 
@@ -195,6 +237,7 @@ function extractGeneratedText(result) {
             'EMPTY_RESPONSE',
             'Gemini returned no response candidate.'
         );
+
     }
 
     if (candidate.finishReason !== 'STOP') {
@@ -203,6 +246,7 @@ function extractGeneratedText(result) {
             'INCOMPLETE_RESPONSE',
             'Gemini response was incomplete or blocked.'
         );
+
     }
 
     const parts = candidate.content?.parts;
@@ -213,7 +257,10 @@ function extractGeneratedText(result) {
             'INVALID_RESPONSE',
             'Invalid Gemini response structure.'
         );
+
     }
+
+    // Exclude internal thinking parts.
 
     const text = parts
 
@@ -225,27 +272,33 @@ function extractGeneratedText(result) {
 
         .map(part => part.text)
 
-        .join('')
+        .join('');
 
-        .trim();
-
-    if (!text) {
+    if (!text.trim()) {
 
         throw new GeminiProviderError(
             'EMPTY_RESPONSE',
             'Gemini returned no generated text.'
         );
+
     }
 
-    return text;
+    // Preserve raw generated JSON for locator
+    // response byte and duplicate-key validation.
+    //
+    // Existing failure analysis retains its
+    // previous whitespace trimming behavior.
+
+    return preserveWhitespace
+        ? text
+        : text.trim();
+
 }
 
+// ==========================================
+// Read Bounded API Response
+// ==========================================
 
-/**
- * Read a bounded API response.
- *
- * Prevents unrestricted response accumulation.
- */
 async function readResponseJson(response) {
 
     if (!response.body) {
@@ -254,6 +307,7 @@ async function readResponseJson(response) {
             'EMPTY_RESPONSE',
             'Gemini returned an empty response body.'
         );
+
     }
 
     const reader = response.body.getReader();
@@ -270,27 +324,33 @@ async function readResponseJson(response) {
                 await reader.read();
 
             if (done) {
+
                 break;
+
             }
 
             totalBytes += value.byteLength;
 
             if (totalBytes > MAX_RESPONSE_BYTES) {
 
-                await reader.cancel().catch(() => {});
+                await reader.cancel()
+                    .catch(() => { });
 
                 throw new GeminiProviderError(
                     'RESPONSE_TOO_LARGE',
                     'Gemini response exceeded the size limit.'
                 );
+
             }
 
             chunks.push(Buffer.from(value));
+
         }
 
     } finally {
 
         reader.releaseLock();
+
     }
 
     try {
@@ -305,23 +365,19 @@ async function readResponseJson(response) {
             'INVALID_JSON',
             'Gemini returned invalid JSON.'
         );
+
     }
+
 }
 
+// ==========================================
+// Existing Failure Analysis Request Builder
+// ==========================================
 
-/**
- * Build Gemini request body.
- *
- * Combines dedicated system instructions
- * with validated serialized evidence.
- *
- * API credentials are not included in the body.
- */
 function buildGeminiRequestBody(payload) {
 
     let serializedEvidence;
 
-    // Validate outbound evidence
     try {
 
         serializedEvidence =
@@ -333,9 +389,9 @@ function buildGeminiRequestBody(payload) {
             'INVALID_PAYLOAD',
             'Outbound analysis evidence validation failed.'
         );
+
     }
 
-    // Generate dedicated versioned AI prompt
     const instructions =
         buildFailureAnalysisPrompt();
 
@@ -349,6 +405,7 @@ function buildGeminiRequestBody(payload) {
             'INVALID_PROMPT',
             'Failure analysis prompt is invalid.'
         );
+
     }
 
     return {
@@ -360,6 +417,7 @@ function buildGeminiRequestBody(payload) {
                     text: instructions
                 }
             ]
+
         },
 
         contents: [
@@ -381,17 +439,142 @@ function buildGeminiRequestBody(payload) {
             maxOutputTokens: 8192,
 
             responseMimeType: 'application/json'
+
         }
+
     };
+
 }
 
+// ==========================================
+// Validate Locator Evidence and Authorization
+// ==========================================
 
-/**
- * Create reusable Gemini provider.
- *
- * fetchImpl and env can be injected
- * for mock API unit testing.
- */
+function getLocatorScoringResult(payload) {
+
+    try {
+
+        validateLocatorEvidence(payload);
+
+        return scoreLocatorCandidates(payload);
+
+    } catch {
+
+        throw new GeminiProviderError(
+            'INVALID_PAYLOAD',
+            'Outbound locator evidence validation failed.'
+        );
+
+    }
+
+}
+
+// ==========================================
+// Dedicated Locator Suggestion Request Builder
+// ==========================================
+
+function buildGeminiLocatorRequestBody(payload) {
+
+    const scoringResult =
+        getLocatorScoringResult(payload);
+
+    // Never build an external AI request when
+    // local candidate review is not permitted.
+
+    if (
+        scoringResult.status !==
+        SCORING_STATUSES.REVIEW_REQUIRED
+    ) {
+
+        throw new GeminiProviderError(
+            'LOCATOR_REVIEW_NOT_PERMITTED',
+            'Local locator review is not permitted.'
+        );
+
+    }
+
+    let instructions;
+
+    try {
+
+        instructions =
+            buildLocatorSuggestionPrompt(payload);
+
+    } catch {
+
+        throw new GeminiProviderError(
+            'INVALID_PROMPT',
+            'Locator suggestion prompt is invalid.'
+        );
+
+    }
+
+    if (
+        typeof instructions !== 'string' ||
+        !instructions.trim() ||
+        Buffer.byteLength(
+            instructions,
+            'utf8'
+        ) > MAX_PROMPT_BYTES
+    ) {
+
+        throw new GeminiProviderError(
+            'INVALID_PROMPT',
+            'Locator suggestion prompt is invalid.'
+        );
+
+    }
+
+    // The dedicated prompt already contains
+    // the restricted approved candidate context.
+    //
+    // Do not append the complete evidence payload
+    // or any raw browser information.
+
+    return {
+
+        systemInstruction: {
+
+            parts: [
+                {
+                    text: instructions
+                }
+            ]
+
+        },
+
+        contents: [
+            {
+                role: 'user',
+
+                parts: [
+                    {
+                        text:
+                            'Review the supplied restricted evidence and return exactly one approved JSON response.'
+                    }
+                ]
+            }
+        ],
+
+        generationConfig: {
+
+            temperature: 0,
+
+            maxOutputTokens:
+                LOCATOR_MAX_OUTPUT_TOKENS,
+
+            responseMimeType: 'application/json'
+
+        }
+
+    };
+
+}
+
+// ==========================================
+// Gemini Provider Factory
+// ==========================================
+
 function createGeminiProvider({
 
     env = process.env,
@@ -406,26 +589,178 @@ function createGeminiProvider({
             'INVALID_FETCH',
             'Fetch implementation is unavailable.'
         );
+
     }
 
+    // ======================================
+    // Shared Internal HTTP Communication
+    // ======================================
+    // Private function.
+    // Only validated request builders may
+    // supply request bodies to this function.
+    // ======================================
 
-    /**
-     * Analyze validated failure evidence.
-     */
+    async function executeGeminiRequest(
+
+        config,
+
+        requestBody,
+
+        preserveWhitespace = false
+
+    ) {
+
+        const endpoint =
+
+            'https://generativelanguage.googleapis.com' +
+
+            `/v1beta/models/${config.model}:generateContent`;
+
+        const startTime = Date.now();
+
+        try {
+
+            // Exactly one HTTP request.
+            // No automatic retry.
+
+            const response = await fetchImpl(
+
+                endpoint,
+
+                {
+
+                    method: 'POST',
+
+                    headers: {
+
+                        'Content-Type':
+                            'application/json',
+
+                        'x-goog-api-key':
+                            config.apiKey
+
+                    },
+
+                    body:
+                        JSON.stringify(requestBody),
+
+                    signal:
+                        AbortSignal.timeout(
+                            config.timeoutMs
+                        ),
+
+                    redirect: 'error'
+
+                }
+
+            );
+
+            // Handle unsuccessful responses.
+
+            if (!response.ok) {
+
+                if (response.body) {
+
+                    await response.body.cancel()
+                        .catch(() => { });
+
+                }
+
+                throw createHttpError(
+                    response.status
+                );
+
+            }
+
+            // Read bounded response envelope.
+
+            const result =
+                await readResponseJson(response);
+
+            // Extract generated AI text.
+
+            const responseText =
+                extractGeneratedText(
+                    result,
+                    preserveWhitespace
+                );
+
+            return {
+
+                provider: 'gemini',
+
+                model: config.model,
+
+                skipped: false,
+
+                reason: null,
+
+                responseText,
+
+                durationMs: Math.max(
+                    0,
+                    Date.now() - startTime
+                )
+
+            };
+
+        } catch (error) {
+
+            // Preserve controlled provider errors.
+
+            if (
+                error instanceof GeminiProviderError
+            ) {
+
+                throw error;
+
+            }
+
+            // Normalize timeout errors.
+
+            if (
+                error?.name === 'TimeoutError' ||
+                error?.name === 'AbortError'
+            ) {
+
+                throw new GeminiProviderError(
+                    'REQUEST_TIMEOUT',
+                    'Gemini API request timed out.'
+                );
+
+            }
+
+            // Never expose raw external errors.
+
+            throw new GeminiProviderError(
+                'COMMUNICATION_FAILURE',
+                'Gemini API communication failed.'
+            );
+
+        }
+
+    }
+
+    // ======================================
+    // Existing Failure Analysis Method
+    // ======================================
+
     async function analyzeEvidence(payload) {
 
-        const config = getGeminiConfig(env);
+        const config =
+            getGeminiConfig(env);
 
-        // Build validated request body
         const requestBody =
             buildGeminiRequestBody(payload);
 
-        // Read validated evidence
         const evidence = JSON.parse(
+
             requestBody.contents[0].parts[0].text
+
         );
 
-        // Avoid unnecessary API calls
+        // Preserve existing zero-failure behavior.
+
         if (evidence.failures.length === 0) {
 
             return {
@@ -441,62 +776,51 @@ function createGeminiProvider({
                 responseText: null,
 
                 durationMs: 0
+
             };
+
         }
 
-        const endpoint =
-            'https://generativelanguage.googleapis.com' +
-            `/v1beta/models/${config.model}:generateContent`;
+        return executeGeminiRequest(
+            config,
+            requestBody
+        );
 
-        const startTime = Date.now();
+    }
 
-        try {
+    // ======================================
+    // New Locator Suggestion Method
+    // ======================================
 
-            // Exactly one API request
-            const response = await fetchImpl(
-                endpoint,
-                {
+    async function suggestLocator(
 
-                    method: 'POST',
+        payload,
 
-                    headers: {
+        { allowExternalAI = false } = {}
 
-                        'Content-Type': 'application/json',
+    ) {
 
-                        'x-goog-api-key': config.apiKey
-                    },
+        // Step 1:
+        // AI integration must be enabled.
 
-                    body: JSON.stringify(requestBody),
+        const config =
+            getGeminiConfig(env);
 
-                    signal: AbortSignal.timeout(
-                        config.timeoutMs
-                    ),
+        // Step 2:
+        // Validate local evidence and recompute
+        // candidate authorization.
 
-                    redirect: 'error'
-                }
-            );
+        const scoringResult =
+            getLocatorScoringResult(payload);
 
-            // Handle unsuccessful responses
-            if (!response.ok) {
+        // Step 3:
+        // Skip external AI when local scoring
+        // does not permit candidate review.
 
-                if (response.body) {
-
-                    await response.body.cancel()
-                        .catch(() => {});
-                }
-
-                throw createHttpError(
-                    response.status
-                );
-            }
-
-            // Read bounded API response
-            const result =
-                await readResponseJson(response);
-
-            // Extract generated AI text
-            const responseText =
-                extractGeneratedText(result);
+        if (
+            scoringResult.status !==
+            SCORING_STATUSES.REVIEW_REQUIRED
+        ) {
 
             return {
 
@@ -504,50 +828,141 @@ function createGeminiProvider({
 
                 model: config.model,
 
-                skipped: false,
+                skipped: true,
 
-                reason: null,
+                reason: scoringResult.reason,
 
-                responseText,
+                suggestion: null,
 
-                durationMs: Date.now() - startTime
+                durationMs: 0
+
             };
 
-        } catch (error) {
-
-            // Preserve controlled provider errors
-            if (error instanceof GeminiProviderError) {
-
-                throw error;
-            }
-
-            // Handle timeout
-            if (
-                error?.name === 'TimeoutError' ||
-                error?.name === 'AbortError'
-            ) {
-
-                throw new GeminiProviderError(
-                    'REQUEST_TIMEOUT',
-                    'Gemini API request timed out.'
-                );
-            }
-
-            // Do not expose raw external errors
-            throw new GeminiProviderError(
-                'COMMUNICATION_FAILURE',
-                'Gemini API communication failed.'
-            );
         }
+
+        // Step 4:
+        // Require explicit external AI consent.
+        // Only the boolean true is accepted.
+
+        if (allowExternalAI !== true) {
+
+            throw new GeminiProviderError(
+                'EXTERNAL_AI_CONSENT_REQUIRED',
+                'Explicit external AI consent is required.'
+            );
+
+        }
+
+        // Step 5:
+        // Preserve a validated evidence snapshot.
+        // Prevent caller mutation during the
+        // asynchronous API request.
+
+        const evidenceSnapshot =
+            structuredClone(payload);
+
+        // Step 6:
+        // Build dedicated restricted AI request.
+
+        const requestBody =
+            buildGeminiLocatorRequestBody(
+                evidenceSnapshot
+            );
+
+        // Step 7:
+        // Execute shared HTTP communication.
+        //
+        // Preserve whitespace for strict raw
+        // response validation.
+
+        const providerResult =
+            await executeGeminiRequest(
+
+                config,
+
+                requestBody,
+
+                true
+
+            );
+
+        // Step 8:
+        // Parse and validate raw AI response.
+        //
+        // Includes duplicate-key detection,
+        // candidate authorization, strategy
+        // restrictions and mandatory flags.
+
+        let suggestion;
+
+        try {
+
+            suggestion =
+                parseLocatorSuggestionResponse(
+
+                    providerResult.responseText,
+
+                    evidenceSnapshot
+
+                );
+
+        } catch {
+
+            throw new GeminiProviderError(
+                'INVALID_LOCATOR_RESPONSE',
+                'AI locator suggestion failed response validation.'
+            );
+
+        }
+
+        // Step 9:
+        // Return restricted advisory result.
+        //
+        // Raw response text is not returned.
+        // No browser action or code modification
+        // is performed.
+
+        return {
+
+            provider: providerResult.provider,
+
+            model: providerResult.model,
+
+            skipped: false,
+
+            reason: null,
+
+            suggestion,
+
+            durationMs:
+                providerResult.durationMs
+
+        };
+
     }
 
+    // ======================================
+    // Expose Approved Provider Operations
+    // ======================================
+
     return {
-        analyzeEvidence
+
+        analyzeEvidence,
+
+        suggestLocator
+
     };
+
 }
 
+// ==========================================
+// Module Exports
+// ==========================================
 
-// Export reusable provider components
+// ==========================================
+// Module Exports
+// ==========================================
+
 module.exports = {
 
     GeminiProviderError,
@@ -562,5 +977,8 @@ module.exports = {
 
     buildGeminiRequestBody,
 
+    buildGeminiLocatorRequestBody,
+
     createGeminiProvider
+
 };
