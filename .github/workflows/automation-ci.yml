@@ -1,0 +1,109 @@
+name: Automation Quality Pipeline
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      run_live_regression:
+        description: "Execute live website regression"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+env:
+  AI_ENABLED: "false"
+  AI_LOCATOR_ENABLED: "false"
+  AI_LOCATOR_EXTERNAL_CONSENT: "false"
+  BROWSER: "chromium"
+  HEADLESS: "true"
+  AD_MODE: "block"
+
+jobs:
+
+  quality-gate:
+
+    name: Automated Quality Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Configure environment
+        run: cp .env.example .env
+
+      - name: Execute core unit tests
+        run: npm run test:unit
+
+      - name: Execute AI automated tests
+        run: npm run test:ai
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Validate cart browser behavior
+        run: node scripts/cartBrowserValidation.js
+
+      - name: Validate locator evidence
+        run: node scripts/locatorBrowserValidation.js
+
+      - name: Validate sanitized locator payload
+        run: node scripts/locatorPayloadBrowserValidation.js
+
+      - name: Validate locator suggestions
+        run: node scripts/locatorSuggestionBrowserValidation.js
+
+      - name: Verify Playwright test discovery
+        run: npm run test:list
+
+  live-regression:
+
+    name: Live E-Commerce Regression
+    needs: quality-gate
+
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_live_regression }}
+
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Configure environment
+        run: cp .env.example .env
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Execute full regression
+        run: npm test -- --workers=1 --retries=0
