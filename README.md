@@ -285,7 +285,20 @@ These scripts use synthetic local browser scenarios without external AI requests
 - The selector scorer ranks strategy preference; its scores are not probabilities of correct identification.
 - The framework does not implement autonomous self-healing or automatic source changes.
 - Public application availability and HTTP 503 errors can prevent successful account cleanup. Retry-aware reporting, cross-browser coverage, and multi-run history validation remain improvement areas.
-- GitHub Actions CI/CD is the next delivery milestone; no passing hosted CI execution is claimed yet.
+- The Automated Quality Gate has been successfully validated on GitHub-hosted Ubuntu runners. Live e-commerce regression remains an optional manually triggered job.
+## Continuous Integration and Security Validation
+
+- GitHub Actions automated quality pipeline.
+- GitHub-hosted Ubuntu runner with Node.js and Chromium.
+- Automated core unit tests and AI integration tests.
+- Browser-based locator evidence and suggestion validation.
+- Playwright test discovery verification.
+- Optional manually triggered live e-commerce regression.
+- Gitleaks Git history scan completed with no secrets detected.
+
+The automated quality gate has been successfully executed on GitHub Actions.
+
+External AI requests are disabled during CI validation.
 
 ## Author
 
@@ -294,3 +307,5 @@ These scripts use synthetic local browser scenarios without external AI requests
 Portfolio project focused on functional automation, reusable framework design, evidence-driven failure investigation, and human-controlled AI assistance.
 
 This project is for learning and professional demonstration. It is not affiliated with Automation Exercise or the providers of the tools used.
+
+[![Automation Quality Pipeline](https://github.com/Braam3/AI-Ecommerce-Automation/actions/workflows/automation-ci.yml/badge.svg?branch=main)](https://github.com/Braam3/AI-Ecommerce-Automation/actions/workflows/automation-ci.yml)
